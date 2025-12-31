@@ -1,8 +1,17 @@
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import Link from "next/link";
+import { getCurrentUser } from "@/lib/supabase/auth-helpers";
+import { redirect } from "next/navigation";
 
-export default function Home() {
+export default async function Home() {
+  const user = await getCurrentUser();
+
+  // Redirect to dashboard if already logged in
+  if (user) {
+    redirect('/dashboard');
+  }
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />

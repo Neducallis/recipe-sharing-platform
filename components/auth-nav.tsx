@@ -8,7 +8,7 @@ export async function AuthNav() {
   if (!profile) {
     return (
       <nav className="hidden md:flex items-center gap-4">
-        <Link href="/" className="text-gray-700 hover:text-orange-600 transition-colors">
+        <Link href="/dashboard" className="text-gray-700 hover:text-orange-600 transition-colors">
           Browse
         </Link>
         <Link
@@ -28,10 +28,10 @@ export async function AuthNav() {
   }
 
   return (
-    <nav className="hidden md:flex items-center gap-6">
-      <Link href="/" className="text-gray-700 hover:text-orange-600 transition-colors">
-        Browse
-      </Link>
+      <nav className="hidden md:flex items-center gap-6">
+        <Link href="/dashboard" className="text-gray-700 hover:text-orange-600 transition-colors">
+          Browse
+        </Link>
       <Link href="/favorites" className="text-gray-700 hover:text-orange-600 transition-colors">
         Favorites
       </Link>
