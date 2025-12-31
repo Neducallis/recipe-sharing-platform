@@ -11,17 +11,28 @@ This directory contains SQL migration files for setting up the Recipe Sharing Pl
 3. Copy and paste the contents of `migrations/001_initial_schema.sql`
 4. Click **Run** to execute the migration
 
-### 2. Set Up Storage Bucket for Recipe Images
+### 2. Add Image URL Column to Recipes Table
 
-After running the migration, you need to create a storage bucket for recipe images:
+After running the initial schema migration, you need to add the `image_url` column:
 
+1. Go to **SQL Editor** in your Supabase dashboard
+2. Copy and paste the contents of `migrations/002_add_image_url.sql`
+3. Click **Run** to execute the migration
+
+### 3. Set Up Storage Bucket for Recipe Images
+
+After running the migrations, you need to create a storage bucket for recipe images. See `STORAGE_SETUP.md` for detailed instructions.
+
+**Quick Setup:**
 1. Go to **Storage** in your Supabase dashboard
 2. Click **Create a new bucket**
 3. Name it: `recipe-images`
 4. Make it **Public** (so images can be viewed without authentication)
 5. Click **Create bucket**
 
-### 3. Set Up Storage Policies (Optional but Recommended)
+For detailed storage policies setup, see `STORAGE_SETUP.md`.
+
+### 4. Set Up Storage Policies (Optional but Recommended)
 
 After creating the bucket, you may want to add policies. Go to **Storage** → **Policies** → `recipe-images` and add:
 
@@ -65,7 +76,7 @@ USING (bucket_id = 'recipe-images');
    - Fields: id, user_name, full_name, created_at, updated_at
 
 2. **recipes** - Recipe data with ingredients and instructions
-   - Fields: id, created_at, title, ingredients, instructions, cooking_time, difficulties, category
+   - Fields: id, created_at, title, description, ingredients, instructions, cooking_time, difficulties, category, user_id, image_url
 
 ### Key Features
 

@@ -24,6 +24,7 @@ export interface Recipe {
   difficulties: string | null;
   category: string | null;
   user_id: string;
+  image_url: string | null;
 }
 
 // Extended types for queries with joins

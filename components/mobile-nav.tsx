@@ -69,9 +69,13 @@ export function MobileNav({ profile }: MobileNavProps) {
                 Create Recipe
               </Link>
               <div className="border-t border-gray-200 mt-2 pt-2">
-                <div className="px-4 py-2 text-gray-700 text-sm">
+                <Link
+                  href={`/profile/${profile.user_name}`}
+                  className="px-4 py-2 text-gray-700 text-sm hover:text-orange-600 transition-colors block"
+                  onClick={() => setIsOpen(false)}
+                >
                   @{profile.user_name}
-                </div>
+                </Link>
                 <form action={signOut}>
                   <button
                     type="submit"

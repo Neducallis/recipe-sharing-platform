@@ -39,7 +39,12 @@ export async function AuthNav() {
         Create Recipe
       </Link>
       <div className="flex items-center gap-4">
-        <span className="text-gray-700 text-sm">@{profile.user_name}</span>
+        <Link
+          href={`/profile/${profile.user_name}`}
+          className="text-gray-700 text-sm hover:text-orange-600 transition-colors"
+        >
+          @{profile.user_name}
+        </Link>
         <form action={signOut}>
           <button
             type="submit"
