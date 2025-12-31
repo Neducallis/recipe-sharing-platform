@@ -1,0 +1,152 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { Profile } from '@/supabase/types';
+import { signOut } from '@/lib/supabase/auth-actions';
+
+interface MobileNavProps {
+  profile: Profile | null;
+}
+
+export function MobileNav({ profile }: MobileNavProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  if (profile) {
+    return (
+      <div className="md:hidden">
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          className="p-2 rounded-md text-gray-700 hover:bg-gray-100"
+          aria-label="Toggle menu"
+        >
+          <svg
+            className="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            {isOpen ? (
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
+            ) : (
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 6h16M4 12h16M4 18h16"
+              />
+            )}
+          </svg>
+        </button>
+
+        {isOpen && (
+          <div className="absolute top-16 left-0 right-0 bg-white border-b border-gray-200 shadow-lg z-50">
+            <nav className="flex flex-col py-4">
+              <Link
+                href="/"
+                className="px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-orange-600 transition-colors"
+                onClick={() => setIsOpen(false)}
+              >
+                Browse
+              </Link>
+              <Link
+                href="/favorites"
+                className="px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-orange-600 transition-colors"
+                onClick={() => setIsOpen(false)}
+              >
+                Favorites
+              </Link>
+              <Link
+                href="/create"
+                className="px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-orange-600 transition-colors"
+                onClick={() => setIsOpen(false)}
+              >
+                Create Recipe
+              </Link>
+              <div className="border-t border-gray-200 mt-2 pt-2">
+                <div className="px-4 py-2 text-gray-700 text-sm">
+                  @{profile.user_name}
+                </div>
+                <form action={signOut}>
+                  <button
+                    type="submit"
+                    className="mx-4 mt-2 bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 transition-colors text-center w-auto"
+                  >
+                    Sign Out
+                  </button>
+                </form>
+              </div>
+            </nav>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="md:hidden">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="p-2 rounded-md text-gray-700 hover:bg-gray-100"
+        aria-label="Toggle menu"
+      >
+        <svg
+          className="w-6 h-6"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          {isOpen ? (
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M6 18L18 6M6 6l12 12"
+            />
+          ) : (
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M4 6h16M4 12h16M4 18h16"
+            />
+          )}
+        </svg>
+      </button>
+
+      {isOpen && (
+        <div className="absolute top-16 left-0 right-0 bg-white border-b border-gray-200 shadow-lg z-50">
+          <nav className="flex flex-col py-4">
+            <Link
+              href="/"
+              className="px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-orange-600 transition-colors"
+              onClick={() => setIsOpen(false)}
+            >
+              Browse
+            </Link>
+            <Link
+              href="/signup"
+              className="px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-orange-600 transition-colors"
+              onClick={() => setIsOpen(false)}
+            >
+              Sign Up
+            </Link>
+            <Link
+              href="/login"
+              className="mx-4 mt-2 bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 transition-colors text-center"
+              onClick={() => setIsOpen(false)}
+            >
+              Sign In
+            </Link>
+          </nav>
+        </div>
+        )}
+    </div>
+  );
+}
+
