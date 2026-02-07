@@ -29,5 +29,12 @@ export interface Recipe {
 
 // Extended types for queries with joins
 export interface RecipeWithAuthor extends Recipe {
-  profile: Profile;
+  profile: Profile | null;
+}
+
+export interface Favorite {
+  id: string;
+  user_id: string;
+  recipe_id: string;
+  created_at: string;
 }

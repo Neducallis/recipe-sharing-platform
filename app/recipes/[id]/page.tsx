@@ -2,9 +2,10 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/supabase/auth-helpers';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { deleteRecipe } from '@/lib/supabase/recipe-actions';
+import { FavoriteButton } from '@/components/favorite-button';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -33,6 +34,18 @@ export default async function RecipeDetailPage({ params }: PageProps) {
     .eq('id', recipe.user_id)
     .single();
 
+  // Check if current user has favorited this recipe
+  let isFavorited = false;
+  if (user) {
+    const { data: fav } = await supabase
+      .from('favorites')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('recipe_id', id)
+      .maybeSingle();
+    isFavorited = !!fav;
+  }
+
   const isOwner = user?.id === recipe.user_id;
 
   return (
@@ -42,7 +55,7 @@ export default async function RecipeDetailPage({ params }: PageProps) {
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Back Button */}
         <Link
-          href="/dashboard"
+          href={user ? "/dashboard" : "/recipes"}
           className="text-orange-600 hover:text-orange-700 transition-colors inline-flex items-center gap-2 mb-6"
         >
           <svg
@@ -58,7 +71,7 @@ export default async function RecipeDetailPage({ params }: PageProps) {
               d="M15 19l-7-7 7-7"
             />
           </svg>
-          Back to Dashboard
+          {user ? "Back to Dashboard" : "Back to Recipes"}
         </Link>
 
         {/* Recipe Image */}
@@ -76,7 +89,12 @@ export default async function RecipeDetailPage({ params }: PageProps) {
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
           <div className="flex items-start justify-between mb-4">
             <div className="flex-1">
-              <h1 className="text-4xl font-bold text-gray-900 mb-2">{recipe.title}</h1>
+              <div className="flex items-center gap-3 mb-2">
+                <h1 className="text-4xl font-bold text-gray-900">{recipe.title}</h1>
+                {user && (
+                  <FavoriteButton recipeId={recipe.id} isFavorited={isFavorited} variant="detail" />
+                )}
+              </div>
               {recipe.description && (
                 <p className="text-lg text-gray-600 mb-4">{recipe.description}</p>
               )}

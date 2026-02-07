@@ -5,12 +5,20 @@ import { getCurrentUser } from '@/lib/supabase/auth-helpers';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 
+const RECIPES_PER_PAGE = 12;
+
 interface PageProps {
   params: Promise<{ username: string }>;
+  searchParams: Promise<{ page?: string }>;
 }
 
-export default async function ProfilePage({ params }: PageProps) {
+export default async function ProfilePage({ params, searchParams }: PageProps) {
   const { username } = await params;
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, parseInt(pageParam || '1', 10));
+  const from = (page - 1) * RECIPES_PER_PAGE;
+  const to = from + RECIPES_PER_PAGE - 1;
+
   const currentUser = await getCurrentUser();
   const supabase = await createClient();
 
@@ -25,13 +33,15 @@ export default async function ProfilePage({ params }: PageProps) {
     notFound();
   }
 
-  // Fetch all recipes by this user
-  const { data: recipes, error: recipesError } = await supabase
+  // Fetch recipes by this user with pagination
+  const { data: recipes, error: recipesError, count } = await supabase
     .from('recipes')
-    .select('*')
+    .select('*', { count: 'exact' })
     .eq('user_id', profile.id)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .range(from, to);
 
+  const totalPages = count ? Math.ceil(count / RECIPES_PER_PAGE) : 1;
   const isOwnProfile = currentUser?.id === profile.id;
 
   return (
@@ -76,14 +86,22 @@ export default async function ProfilePage({ params }: PageProps) {
             </div>
 
             <div className="flex-1">
-              <div className="flex items-center gap-4 mb-2">
+              <div className="flex items-center gap-4 mb-2 flex-wrap">
                 <h1 className="text-3xl font-bold text-gray-900">
                   {profile.full_name || profile.user_name}
                 </h1>
                 {isOwnProfile && (
-                  <span className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm font-medium">
-                    You
-                  </span>
+                  <>
+                    <span className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm font-medium">
+                      You
+                    </span>
+                    <Link
+                      href="/profile/edit"
+                      className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors text-sm font-medium"
+                    >
+                      Edit Profile
+                    </Link>
+                  </>
                 )}
               </div>
               <p className="text-gray-600 text-lg mb-2">@{profile.user_name}</p>
@@ -117,7 +135,7 @@ export default async function ProfilePage({ params }: PageProps) {
                     />
                   </svg>
                   <span>
-                    {recipes?.length || 0} {recipes?.length === 1 ? 'recipe' : 'recipes'}
+                    {count ?? recipes?.length ?? 0} {(count ?? recipes?.length ?? 0) === 1 ? 'recipe' : 'recipes'}
                   </span>
                 </div>
               </div>
@@ -201,7 +219,33 @@ export default async function ProfilePage({ params }: PageProps) {
                 </Link>
               ))}
             </div>
-          ) : (
+          ) : null}
+
+          {recipes && recipes.length > 0 && totalPages > 1 && (
+            <nav className="mt-8 flex justify-center gap-2">
+              {page > 1 && (
+                <Link
+                  href={`/profile/${username}?page=${page - 1}`}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700"
+                >
+                  Previous
+                </Link>
+              )}
+              <span className="px-4 py-2 text-gray-600">
+                Page {page} of {totalPages}
+              </span>
+              {page < totalPages && (
+                <Link
+                  href={`/profile/${username}?page=${page + 1}`}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700"
+                >
+                  Next
+                </Link>
+              )}
+            </nav>
+          )}
+
+          {(!recipes || recipes.length === 0) ? (
             <div className="text-center py-12 bg-white rounded-lg shadow-sm border border-gray-200">
               <svg
                 className="w-16 h-16 text-gray-400 mx-auto mb-4"
@@ -230,7 +274,7 @@ export default async function ProfilePage({ params }: PageProps) {
                 </Link>
               )}
             </div>
-          )}
+          ) : null}
         </div>
       </main>
 

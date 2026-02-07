@@ -52,7 +52,7 @@ export function MobileNav({ profile }: MobileNavProps) {
                 className="px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-orange-600 transition-colors"
                 onClick={() => setIsOpen(false)}
               >
-                Browse
+                Dashboard
               </Link>
               <Link
                 href="/favorites"
@@ -69,6 +69,13 @@ export function MobileNav({ profile }: MobileNavProps) {
                 Create Recipe
               </Link>
               <div className="border-t border-gray-200 mt-2 pt-2">
+                <Link
+                  href="/profile/edit"
+                  className="px-4 py-2 text-gray-700 hover:text-orange-600 transition-colors block"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Edit Profile
+                </Link>
                 <Link
                   href={`/profile/${profile.user_name}`}
                   className="px-4 py-2 text-gray-700 text-sm hover:text-orange-600 transition-colors block"
@@ -127,11 +134,11 @@ export function MobileNav({ profile }: MobileNavProps) {
         <div className="absolute top-16 left-0 right-0 bg-white border-b border-gray-200 shadow-lg z-50">
           <nav className="flex flex-col py-4">
             <Link
-              href="/dashboard"
+              href="/recipes"
               className="px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-orange-600 transition-colors"
               onClick={() => setIsOpen(false)}
             >
-              Browse
+              Browse Recipes
             </Link>
             <Link
               href="/signup"
