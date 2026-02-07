@@ -101,7 +101,7 @@ export default async function RecipesBrowsePage({
           query={query}
           category={category}
           difficulty={difficulty}
-          maxTime={maxTime}
+          maxTime={params.max_time ?? ''}
           basePath="/recipes"
         />
 

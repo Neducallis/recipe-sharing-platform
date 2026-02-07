@@ -21,7 +21,7 @@ export async function addFavorite(recipeId: string) {
   if (error) {
     // Ignore duplicate key - already favorited
     if (error.code !== '23505') {
-      return { error: error.message };
+      redirect(`/recipes/${recipeId}?error=${encodeURIComponent(error.message)}`);
     }
   }
 
@@ -29,10 +29,9 @@ export async function addFavorite(recipeId: string) {
   revalidatePath('/dashboard');
   revalidatePath('/favorites');
   revalidatePath(`/recipes/${recipeId}`);
-  return { error: null };
 }
 
-export async function removeFavorite(recipeId: string) {
+export async function removeFavorite(recipeId: string): Promise<void> {
   const user = await getCurrentUser();
 
   if (!user) {
@@ -51,13 +50,12 @@ export async function removeFavorite(recipeId: string) {
   revalidatePath('/dashboard');
   revalidatePath('/favorites');
   revalidatePath(`/recipes/${recipeId}`);
-  return { error: null };
 }
 
-export async function toggleFavorite(formData: FormData) {
+export async function toggleFavorite(formData: FormData): Promise<void> {
   const recipeId = formData.get('recipe_id') as string;
 
-  if (!recipeId) return { error: 'Invalid recipe' };
+  if (!recipeId) return;
 
   const user = await getCurrentUser();
 
@@ -79,6 +77,4 @@ export async function toggleFavorite(formData: FormData) {
   } else {
     await addFavorite(recipeId);
   }
-
-  return { error: null };
 }

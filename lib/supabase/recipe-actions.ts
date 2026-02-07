@@ -75,7 +75,7 @@ export async function deleteRecipe(formData: FormData) {
     .single();
 
   if (!recipe || recipe.user_id !== user.id) {
-    return { error: 'You do not have permission to delete this recipe' };
+    redirect(`/recipes/${recipeId}?error=${encodeURIComponent('You do not have permission to delete this recipe')}`);
   }
 
   const { error } = await supabase
@@ -84,7 +84,7 @@ export async function deleteRecipe(formData: FormData) {
     .eq('id', recipeId);
 
   if (error) {
-    return { error: error.message };
+    redirect(`/recipes/${recipeId}?error=${encodeURIComponent(error.message)}`);
   }
 
   revalidatePath('/dashboard');
