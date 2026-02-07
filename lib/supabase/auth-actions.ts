@@ -48,7 +48,7 @@ export async function signUp(formData: FormData) {
   }
 
   revalidatePath('/', 'layout');
-  redirect('/dashboard');
+  redirect(`/login?success=${encodeURIComponent('Registration successful! Please log in.')}`);
 }
 
 export async function signOut() {
