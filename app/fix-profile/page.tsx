@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { fixMissingProfile } from '@/lib/supabase/fix-profile';
 import { getCurrentUserProfile } from '@/lib/supabase/auth-helpers';
 import { Header } from '@/components/header';
@@ -38,12 +39,12 @@ export default async function FixProfilePage() {
                 </div>
               )}
               <div className="mt-4">
-                <a
+                <Link
                   href="/"
                   className="inline-block bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
                 >
                   Go to Homepage
-                </a>
+                </Link>
               </div>
             </div>
           )}

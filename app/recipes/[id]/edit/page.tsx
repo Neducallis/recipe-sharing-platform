@@ -1,5 +1,6 @@
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
+import { RecipeImage } from '@/components/recipe-image';
 import { updateRecipe } from '@/lib/supabase/recipe-actions';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/supabase/auth-helpers';
@@ -91,9 +92,11 @@ export default async function EditRecipePage({ params }: PageProps) {
             {recipe.image_url && (
               <div className="mb-3">
                 <p className="text-sm text-gray-600 mb-2">Current image:</p>
-                <img
+                <RecipeImage
                   src={recipe.image_url}
                   alt={recipe.title}
+                  width={448}
+                  height={192}
                   className="w-full max-w-md h-48 object-cover rounded-lg border border-gray-200"
                 />
               </div>

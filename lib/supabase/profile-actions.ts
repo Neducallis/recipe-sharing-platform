@@ -52,5 +52,5 @@ export async function updateProfile(formData: FormData) {
   revalidatePath('/profile/edit');
   revalidatePath(`/profile/${userName}`);
   revalidatePath('/dashboard');
-  redirect(`/profile/${userName}`);
+  redirect(`/profile/${userName}?success=${encodeURIComponent('Profile updated!')}`);
 }

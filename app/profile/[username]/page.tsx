@@ -1,9 +1,11 @@
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
+import { RecipeImage } from '@/components/recipe-image';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/supabase/auth-helpers';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import { FollowButton } from '@/components/follow-button';
 
 const RECIPES_PER_PAGE = 12;
 
@@ -34,7 +36,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
   }
 
   // Fetch recipes by this user with pagination
-  const { data: recipes, error: recipesError, count } = await supabase
+  const { data: recipes, count } = await supabase
     .from('recipes')
     .select('*', { count: 'exact' })
     .eq('user_id', profile.id)
@@ -43,6 +45,26 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
 
   const totalPages = count ? Math.ceil(count / RECIPES_PER_PAGE) : 1;
   const isOwnProfile = currentUser?.id === profile.id;
+
+  // Fetch follower/following counts and if current user follows this profile
+  const { count: followerCount } = await supabase
+    .from('follows')
+    .select('id', { count: 'exact', head: true })
+    .eq('following_id', profile.id);
+  const { count: followingCount } = await supabase
+    .from('follows')
+    .select('id', { count: 'exact', head: true })
+    .eq('follower_id', profile.id);
+  let isFollowing = false;
+  if (currentUser && !isOwnProfile) {
+    const { data: follow } = await supabase
+      .from('follows')
+      .select('id')
+      .eq('follower_id', currentUser.id)
+      .eq('following_id', profile.id)
+      .maybeSingle();
+    isFollowing = !!follow;
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -90,7 +112,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
                 <h1 className="text-3xl font-bold text-gray-900">
                   {profile.full_name || profile.user_name}
                 </h1>
-                {isOwnProfile && (
+                {isOwnProfile ? (
                   <>
                     <span className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm font-medium">
                       You
@@ -102,13 +124,20 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
                       Edit Profile
                     </Link>
                   </>
+                ) : (
+                  currentUser && (
+                    <FollowButton
+                      profileId={profile.id}
+                      isFollowing={isFollowing}
+                    />
+                  )
                 )}
               </div>
               <p className="text-gray-600 text-lg mb-2">@{profile.user_name}</p>
               {profile.bio && (
                 <p className="text-gray-700 mb-4">{profile.bio}</p>
               )}
-              <div className="flex items-center gap-6 text-sm text-gray-500">
+              <div className="flex items-center gap-6 text-sm text-gray-500 flex-wrap">
                 <div className="flex items-center gap-2">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
@@ -138,6 +167,14 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
                     {count ?? recipes?.length ?? 0} {(count ?? recipes?.length ?? 0) === 1 ? 'recipe' : 'recipes'}
                   </span>
                 </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-gray-700">{followerCount ?? 0}</span>
+                  <span>followers</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-gray-700">{followingCount ?? 0}</span>
+                  <span>following</span>
+                </div>
               </div>
             </div>
           </div>
@@ -151,7 +188,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
 
           {recipes && recipes.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {recipes.map((recipe: any) => (
+              {recipes.map((recipe) => (
                 <Link
                   key={recipe.id}
                   href={`/recipes/${recipe.id}`}
@@ -159,10 +196,11 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
                 >
                   <div className="relative h-48 bg-gradient-to-br from-orange-100 to-orange-200">
                     {recipe.image_url ? (
-                      <img
+                      <RecipeImage
                         src={recipe.image_url}
                         alt={recipe.title}
-                        className="w-full h-full object-cover"
+                        fill
+                        className="object-cover"
                       />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">

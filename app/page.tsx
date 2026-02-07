@@ -1,5 +1,6 @@
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { RecipeImage } from "@/components/recipe-image";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/supabase/auth-helpers";
 import { redirect } from "next/navigation";
@@ -20,7 +21,17 @@ export default async function Home() {
     .order('created_at', { ascending: false })
     .limit(6);
 
-  let recipesWithProfiles: { profile: { user_name: string } | null }[] = [];
+  type RecipeWithProfile = {
+    id: string;
+    title: string;
+    description: string | null;
+    cooking_time: number | null;
+    category: string | null;
+    image_url: string | null;
+    user_id: string;
+    profile: { user_name: string } | null;
+  };
+  let recipesWithProfiles: RecipeWithProfile[] = [];
   if (featuredRecipes && featuredRecipes.length > 0) {
     const userIds = [...new Set(featuredRecipes.map((r) => r.user_id))];
     const { data: profiles } = await supabase
@@ -85,7 +96,7 @@ export default async function Home() {
               </Link>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {recipesWithProfiles.map((recipe: any) => (
+              {recipesWithProfiles.map((recipe) => (
                 <Link
                   key={recipe.id}
                   href={`/recipes/${recipe.id}`}
@@ -93,7 +104,7 @@ export default async function Home() {
                 >
                   <div className="relative h-40 bg-gradient-to-br from-orange-100 to-orange-200">
                     {recipe.image_url ? (
-                      <img src={recipe.image_url} alt={recipe.title} className="w-full h-full object-cover" />
+                      <RecipeImage src={recipe.image_url} alt={recipe.title} fill className="object-cover" />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">
                         <svg className="w-12 h-12 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">

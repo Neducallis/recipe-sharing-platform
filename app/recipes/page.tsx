@@ -1,23 +1,27 @@
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
+import { RecipeImage } from '@/components/recipe-image';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/supabase/auth-helpers';
 import Link from 'next/link';
 import { RecipeFilters } from '@/components/recipe-filters';
 import { FavoriteButton } from '@/components/favorite-button';
+import { LikeButton } from '@/components/like-button';
+import type { RecipeWithMeta } from '@/lib/types';
 
 const RECIPES_PER_PAGE = 12;
 
 export default async function RecipesBrowsePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; difficulty?: string; max_time?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; difficulty?: string; max_time?: string; page?: string; sort?: string }>;
 }) {
   const params = await searchParams;
   const query = params.q?.trim() || '';
   const category = params.category || '';
   const difficulty = params.difficulty || '';
   const maxTime = params.max_time ? parseInt(params.max_time, 10) : null;
+  const sort = params.sort || 'newest';
   const page = Math.max(1, parseInt(params.page || '1', 10));
   const from = (page - 1) * RECIPES_PER_PAGE;
   const to = from + RECIPES_PER_PAGE - 1;
@@ -27,8 +31,17 @@ export default async function RecipesBrowsePage({
 
   let recipesQuery = supabase
     .from('recipes')
-    .select('*', { count: 'exact' })
-    .order('created_at', { ascending: false });
+    .select('*', { count: 'exact' });
+
+  if (sort === 'oldest') {
+    recipesQuery = recipesQuery.order('created_at', { ascending: true });
+  } else if (sort === 'quickest') {
+    recipesQuery = recipesQuery.order('cooking_time', { ascending: true });
+  } else if (sort === 'longest') {
+    recipesQuery = recipesQuery.order('cooking_time', { ascending: false });
+  } else {
+    recipesQuery = recipesQuery.order('created_at', { ascending: false });
+  }
 
   if (query) {
     recipesQuery = recipesQuery.or(`title.ilike.%${query}%,description.ilike.%${query}%,ingredients.ilike.%${query}%,category.ilike.%${query}%`);
@@ -45,27 +58,57 @@ export default async function RecipesBrowsePage({
 
   const { data: recipes, error, count } = await recipesQuery.range(from, to);
 
+  const recipeIds = recipes?.map((r) => r.id) ?? [];
   let favoriteIds = new Set<string>();
-  if (user) {
+  let likedIds = new Set<string>();
+  if (user && recipeIds.length > 0) {
     const { data: favorites } = await supabase
       .from('favorites')
       .select('recipe_id')
       .eq('user_id', user.id);
     favoriteIds = new Set(favorites?.map((f) => f.recipe_id) ?? []);
+    const { data: userLikes } = await supabase
+      .from('likes')
+      .select('recipe_id')
+      .eq('user_id', user.id)
+      .in('recipe_id', recipeIds);
+    likedIds = new Set(userLikes?.map((l) => l.recipe_id) ?? []);
   }
 
-  let recipesWithProfiles: any[] = [];
+  const likeCounts: Record<string, number> = {};
+  const commentCounts: Record<string, number> = {};
+  if (recipeIds.length > 0) {
+    const { data: allLikes } = await supabase
+      .from('likes')
+      .select('recipe_id')
+      .in('recipe_id', recipeIds);
+    allLikes?.forEach((l) => {
+      likeCounts[l.recipe_id] = (likeCounts[l.recipe_id] ?? 0) + 1;
+    });
+    const { data: allComments } = await supabase
+      .from('comments')
+      .select('recipe_id')
+      .in('recipe_id', recipeIds);
+    allComments?.forEach((c) => {
+      commentCounts[c.recipe_id] = (commentCounts[c.recipe_id] ?? 0) + 1;
+    });
+  }
+
+  let recipesWithProfiles: RecipeWithMeta[] = [];
   if (recipes && recipes.length > 0) {
-    const userIds = [...new Set(recipes.map((r: any) => r.user_id))];
+    const userIds = [...new Set(recipes.map((r) => r.user_id))];
     const { data: profiles } = await supabase
       .from('profiles')
       .select('id, user_name, full_name')
       .in('id', userIds);
 
-    recipesWithProfiles = recipes.map((recipe: any) => ({
+    recipesWithProfiles = recipes.map((recipe) => ({
       ...recipe,
       profile: profiles?.find((p) => p.id === recipe.user_id) || null,
       isFavorited: user ? favoriteIds.has(recipe.id) : false,
+      isLiked: likedIds.has(recipe.id),
+      likeCount: likeCounts[recipe.id] ?? 0,
+      commentCount: commentCounts[recipe.id] ?? 0,
     }));
   }
 
@@ -102,6 +145,7 @@ export default async function RecipesBrowsePage({
           category={category}
           difficulty={difficulty}
           maxTime={params.max_time ?? ''}
+          sort={sort}
           basePath="/recipes"
         />
 
@@ -119,7 +163,7 @@ export default async function RecipesBrowsePage({
                   >
                     {user && (
                       <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
-                        <FavoriteButton recipeId={recipe.id} isFavorited={recipe.isFavorited} variant="card" />
+                        <FavoriteButton recipeId={recipe.id} isFavorited={recipe.isFavorited ?? false} variant="card" />
                         {isMyRecipe && (
                           <span className="bg-orange-500 text-white text-xs font-semibold px-2 py-1 rounded-full">
                             My Recipe
@@ -130,7 +174,12 @@ export default async function RecipesBrowsePage({
                     <Link href={`/recipes/${recipe.id}`} className="block">
                       <div className="relative h-48 bg-gradient-to-br from-orange-100 to-orange-200">
                         {recipe.image_url ? (
-                          <img src={recipe.image_url} alt={recipe.title} className="w-full h-full object-cover" />
+                          <RecipeImage
+                            src={recipe.image_url}
+                            alt={recipe.title}
+                            fill
+                            className="object-cover"
+                          />
                         ) : (
                           <div className="absolute inset-0 flex items-center justify-center">
                             <svg className="w-16 h-16 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -159,18 +208,27 @@ export default async function RecipesBrowsePage({
                         </div>
                       </div>
                     </Link>
-                    <div className="px-5 pb-5">
-                      <div className="text-sm text-gray-400">
-                        by{' '}
-                        {recipe.profile?.user_name ? (
-                          <Link href={`/profile/${recipe.profile.user_name}`} className="hover:text-orange-600 transition-colors">
-                            @{recipe.profile.user_name}
-                          </Link>
-                        ) : (
-                          <span>@Unknown</span>
-                        )}
-                      </div>
-                    </div>
+                <div className="px-5 pb-5 flex items-center justify-between">
+                  <div className="text-sm text-gray-400">
+                    by{' '}
+                    {recipe.profile?.user_name ? (
+                      <Link href={`/profile/${recipe.profile.user_name}`} className="hover:text-orange-600 transition-colors">
+                        @{recipe.profile.user_name}
+                      </Link>
+                    ) : (
+                      <span>@Unknown</span>
+                    )}
+                    {(recipe.commentCount ?? 0) > 0 && (
+                      <>
+                        <span className="mx-1">·</span>
+                        <Link href={`/recipes/${recipe.id}#comments`} className="hover:text-orange-600 transition-colors">
+                          {(recipe.commentCount ?? 0)} {(recipe.commentCount ?? 0) === 1 ? 'comment' : 'comments'}
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                  <LikeButton recipeId={recipe.id} isLiked={recipe.isLiked ?? false} likeCount={recipe.likeCount ?? 0} variant="card" />
+                </div>
                   </div>
                 );
               })}
@@ -179,7 +237,7 @@ export default async function RecipesBrowsePage({
               <nav className="mt-8 flex justify-center gap-2">
                 {page > 1 && (
                   <Link
-                    href={`/recipes?${new URLSearchParams({ ...params, page: String(page - 1) }).toString()}`}
+                    href={`/recipes?${new URLSearchParams({ ...params, sort, page: String(page - 1) }).toString()}`}
                     className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700"
                   >
                     Previous
@@ -190,7 +248,7 @@ export default async function RecipesBrowsePage({
                 </span>
                 {page < totalPages && (
                   <Link
-                    href={`/recipes?${new URLSearchParams({ ...params, page: String(page + 1) }).toString()}`}
+                    href={`/recipes?${new URLSearchParams({ ...params, sort, page: String(page + 1) }).toString()}`}
                     className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700"
                   >
                     Next

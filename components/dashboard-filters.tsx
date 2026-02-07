@@ -1,22 +1,25 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
+import { RECIPE_CATEGORIES, SORT_OPTIONS } from '@/lib/constants';
 
 interface DashboardFiltersProps {
   query: string;
   category: string;
   difficulty: string;
   maxTime: string;
+  sort: string;
+  feed?: string;
 }
 
-export function DashboardFilters({ query, category, difficulty, maxTime }: DashboardFiltersProps) {
+export function DashboardFilters({ query, category, difficulty, maxTime, sort, feed }: DashboardFiltersProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [localQuery, setLocalQuery] = useState(query);
   const [localCategory, setLocalCategory] = useState(category);
   const [localDifficulty, setLocalDifficulty] = useState(difficulty);
   const [localMaxTime, setLocalMaxTime] = useState(maxTime);
+  const [localSort, setLocalSort] = useState(sort);
 
   const applyFilters = useCallback(() => {
     const params = new URLSearchParams();
@@ -24,19 +27,22 @@ export function DashboardFilters({ query, category, difficulty, maxTime }: Dashb
     if (localCategory) params.set('category', localCategory);
     if (localDifficulty) params.set('difficulty', localDifficulty);
     if (localMaxTime) params.set('max_time', localMaxTime);
+    if (localSort && localSort !== 'newest') params.set('sort', localSort);
+    if (feed) params.set('feed', feed);
     params.set('page', '1');
     router.push(`/dashboard?${params.toString()}`);
-  }, [localQuery, localCategory, localDifficulty, localMaxTime, router]);
+  }, [localQuery, localCategory, localDifficulty, localMaxTime, localSort, feed, router]);
 
   const clearFilters = useCallback(() => {
     setLocalQuery('');
     setLocalCategory('');
     setLocalDifficulty('');
     setLocalMaxTime('');
-    router.push('/dashboard');
-  }, [router]);
+    setLocalSort('newest');
+    router.push(feed ? `/dashboard?feed=${feed}` : '/dashboard');
+  }, [router, feed]);
 
-  const hasFilters = query || category || difficulty || maxTime;
+  const hasFilters = query || category || difficulty || maxTime || (sort && sort !== 'newest');
 
   return (
     <div className="mb-8 p-4 bg-white rounded-lg shadow-sm border border-gray-200">
@@ -59,14 +65,17 @@ export function DashboardFilters({ query, category, difficulty, maxTime }: Dashb
           <label htmlFor="category" className="block text-sm font-medium text-gray-700 mb-1">
             Category
           </label>
-          <input
+          <select
             id="category"
-            type="text"
             value={localCategory}
             onChange={(e) => setLocalCategory(e.target.value)}
-            placeholder="e.g., Dessert"
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent outline-none text-gray-900 min-w-[120px]"
-          />
+          >
+            <option value="">Any</option>
+            {RECIPE_CATEGORIES.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
         </div>
         <div>
           <label htmlFor="difficulty" className="block text-sm font-medium text-gray-700 mb-1">
@@ -101,6 +110,21 @@ export function DashboardFilters({ query, category, difficulty, maxTime }: Dashb
             <option value="60">1 hr</option>
             <option value="90">1.5 hrs</option>
             <option value="120">2 hrs</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="sort" className="block text-sm font-medium text-gray-700 mb-1">
+            Sort
+          </label>
+          <select
+            id="sort"
+            value={localSort}
+            onChange={(e) => setLocalSort(e.target.value)}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent outline-none text-gray-900"
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
           </select>
         </div>
         <div className="flex gap-2">

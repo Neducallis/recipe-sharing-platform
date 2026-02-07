@@ -31,7 +31,7 @@ export async function uploadRecipeImage(file: File, recipeId?: string): Promise<
   const buffer = Buffer.from(arrayBuffer);
 
   // Upload to Supabase Storage
-  const { data, error } = await supabase.storage
+  const { error } = await supabase.storage
     .from('recipe-images')
     .upload(filePath, buffer, {
       contentType: file.type,

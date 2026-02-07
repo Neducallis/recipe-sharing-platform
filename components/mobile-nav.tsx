@@ -7,9 +7,10 @@ import { signOut } from '@/lib/supabase/auth-actions';
 
 interface MobileNavProps {
   profile: Profile | null;
+  unreadCount?: number;
 }
 
-export function MobileNav({ profile }: MobileNavProps) {
+export function MobileNav({ profile, unreadCount = 0 }: MobileNavProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   if (profile) {
@@ -67,6 +68,18 @@ export function MobileNav({ profile }: MobileNavProps) {
                 onClick={() => setIsOpen(false)}
               >
                 Create Recipe
+              </Link>
+              <Link
+                href="/notifications"
+                className="px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-orange-600 transition-colors flex items-center gap-2"
+                onClick={() => setIsOpen(false)}
+              >
+                Notifications
+                {unreadCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-orange-500 text-white text-xs font-bold">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
               </Link>
               <div className="border-t border-gray-200 mt-2 pt-2">
                 <Link

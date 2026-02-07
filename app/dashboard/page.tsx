@@ -1,18 +1,21 @@
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
+import { RecipeImage } from '@/components/recipe-image';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/supabase/auth-helpers';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { FavoriteButton } from '@/components/favorite-button';
+import { LikeButton } from '@/components/like-button';
 import { DashboardFilters } from '@/components/dashboard-filters';
+import type { RecipeWithMeta } from '@/lib/types';
 
 const RECIPES_PER_PAGE = 12;
 
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; difficulty?: string; max_time?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; difficulty?: string; max_time?: string; page?: string; feed?: string; sort?: string }>;
 }) {
   const user = await getCurrentUser();
 
@@ -26,17 +29,61 @@ export default async function DashboardPage({
   const category = params.category || '';
   const difficulty = params.difficulty || '';
   const maxTime = params.max_time ? parseInt(params.max_time, 10) : null;
+  const feed = params.feed === 'following' ? 'following' : 'all';
+  const sort = params.sort || 'newest';
   const page = Math.max(1, parseInt(params.page || '1', 10));
   const from = (page - 1) * RECIPES_PER_PAGE;
   const to = from + RECIPES_PER_PAGE - 1;
 
   const supabase = await createClient();
 
+  // If following feed, get user IDs the current user follows
+  let followingIds: string[] = [];
+  let suggestedProfiles: { id: string; user_name: string; full_name: string | null }[] = [];
+  if (feed === 'following') {
+    const { data: follows } = await supabase
+      .from('follows')
+      .select('following_id')
+      .eq('follower_id', user.id);
+    followingIds = follows?.map((f) => f.following_id) ?? [];
+
+    // When following list is empty, fetch suggested users to follow (users with recipes, excluding self)
+    if (followingIds.length === 0) {
+      const { data: recipeAuthors } = await supabase
+        .from('recipes')
+        .select('user_id')
+        .neq('user_id', user.id);
+      const authorIds = [...new Set(recipeAuthors?.map((r) => r.user_id) ?? [])];
+      if (authorIds.length > 0) {
+        const { data: profs } = await supabase
+          .from('profiles')
+          .select('id, user_name, full_name')
+          .in('id', authorIds.slice(0, 6));
+        suggestedProfiles = profs ?? [];
+      }
+    }
+  }
+
   // Build query with search and filters
   let recipesQuery = supabase
     .from('recipes')
-    .select('*', { count: 'exact' })
-    .order('created_at', { ascending: false });
+    .select('*', { count: 'exact' });
+
+  if (sort === 'oldest') {
+    recipesQuery = recipesQuery.order('created_at', { ascending: true });
+  } else if (sort === 'quickest') {
+    recipesQuery = recipesQuery.order('cooking_time', { ascending: true });
+  } else if (sort === 'longest') {
+    recipesQuery = recipesQuery.order('cooking_time', { ascending: false });
+  } else {
+    recipesQuery = recipesQuery.order('created_at', { ascending: false });
+  }
+
+  if (feed === 'following') {
+    recipesQuery = followingIds.length > 0
+      ? recipesQuery.in('user_id', followingIds)
+      : recipesQuery.eq('user_id', '00000000-0000-0000-0000-000000000000'); // No follows = empty result
+  }
 
   if (query) {
     recipesQuery = recipesQuery.or(`title.ilike.%${query}%,description.ilike.%${query}%,ingredients.ilike.%${query}%,category.ilike.%${query}%`);
@@ -60,19 +107,50 @@ export default async function DashboardPage({
     .eq('user_id', user.id);
   const favoriteIds = new Set(favorites?.map((f) => f.recipe_id) ?? []);
 
+  // Fetch likes and comment counts per recipe
+  const recipeIds = recipes?.map((r) => r.id) ?? [];
+  const likeCounts: Record<string, number> = {};
+  const commentCounts: Record<string, number> = {};
+  const likedIds = new Set<string>();
+  if (recipeIds.length > 0) {
+    const { data: allLikes } = await supabase
+      .from('likes')
+      .select('recipe_id')
+      .in('recipe_id', recipeIds);
+    allLikes?.forEach((l) => {
+      likeCounts[l.recipe_id] = (likeCounts[l.recipe_id] ?? 0) + 1;
+    });
+    const { data: userLikes } = await supabase
+      .from('likes')
+      .select('recipe_id')
+      .eq('user_id', user.id)
+      .in('recipe_id', recipeIds);
+    userLikes?.forEach((l) => likedIds.add(l.recipe_id));
+    const { data: allComments } = await supabase
+      .from('comments')
+      .select('recipe_id')
+      .in('recipe_id', recipeIds);
+    allComments?.forEach((c) => {
+      commentCounts[c.recipe_id] = (commentCounts[c.recipe_id] ?? 0) + 1;
+    });
+  }
+
   // Fetch profiles for all recipe authors
-  let recipesWithProfiles: any[] = [];
+  let recipesWithProfiles: RecipeWithMeta[] = [];
   if (recipes && recipes.length > 0) {
-    const userIds = [...new Set(recipes.map((r: any) => r.user_id))];
+    const userIds = [...new Set(recipes.map((r) => r.user_id))];
     const { data: profiles } = await supabase
       .from('profiles')
       .select('id, user_name, full_name')
       .in('id', userIds);
 
-    recipesWithProfiles = recipes.map((recipe: any) => ({
+    recipesWithProfiles = recipes.map((recipe) => ({
       ...recipe,
       profile: profiles?.find((p) => p.id === recipe.user_id) || null,
       isFavorited: favoriteIds.has(recipe.id),
+      isLiked: likedIds.has(recipe.id),
+      likeCount: likeCounts[recipe.id] ?? 0,
+      commentCount: commentCounts[recipe.id] ?? 0,
     }));
   }
 
@@ -97,16 +175,41 @@ export default async function DashboardPage({
           </Link>
         </div>
 
+        <div className="flex gap-2 mb-6">
+          <Link
+            href={`/dashboard?${              new URLSearchParams(
+              Object.entries({ q: query, category, difficulty, max_time: params.max_time ?? '', feed: 'all', sort, page: '1' })
+                .filter(([, v]) => v)
+                .map(([k, v]) => [k, String(v)])
+            ).toString()}`}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors ${feed === 'all' ? 'bg-orange-600 text-white' : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'}`}
+          >
+            All Recipes
+          </Link>
+          <Link
+            href={`/dashboard?${              new URLSearchParams(
+              Object.entries({ q: query, category, difficulty, max_time: params.max_time ?? '', feed: 'following', sort, page: '1' })
+                .filter(([, v]) => v)
+                .map(([k, v]) => [k, String(v)])
+            ).toString()}`}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors ${feed === 'following' ? 'bg-orange-600 text-white' : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'}`}
+          >
+            Following
+          </Link>
+        </div>
+
         <DashboardFilters
           query={query}
           category={category}
           difficulty={difficulty}
-          maxTime={maxTime ? maxTime.toString() : ''}
+          maxTime={params.max_time ?? ''}
+          sort={sort}
+          feed={feed}
         />
 
         {recipesWithProfiles && recipesWithProfiles.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {recipesWithProfiles.map((recipe: any) => {
+            {recipesWithProfiles.map((recipe: RecipeWithMeta) => {
               const isMyRecipe = recipe.user_id === user.id;
               return (
               <div
@@ -118,7 +221,7 @@ export default async function DashboardPage({
                 }`}
               >
                 <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
-                  <FavoriteButton recipeId={recipe.id} isFavorited={recipe.isFavorited} variant="card" />
+                  <FavoriteButton recipeId={recipe.id} isFavorited={recipe.isFavorited ?? false} variant="card" />
                   {isMyRecipe && (
                     <span className="bg-orange-500 text-white text-xs font-semibold px-2 py-1 rounded-full">
                       My Recipe
@@ -128,10 +231,11 @@ export default async function DashboardPage({
                 <Link href={`/recipes/${recipe.id}`} className="block">
                   <div className="relative h-48 bg-gradient-to-br from-orange-100 to-orange-200">
                     {recipe.image_url ? (
-                      <img
+                      <RecipeImage
                         src={recipe.image_url}
                         alt={recipe.title}
-                        className="w-full h-full object-cover"
+                        fill
+                        className="object-cover"
                       />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">
@@ -187,7 +291,7 @@ export default async function DashboardPage({
                   </div>
                 </Link>
 
-                <div className="px-5 pb-5">
+                <div className="px-5 pb-5 flex items-center justify-between">
                   <div className="text-sm text-gray-400">
                     by{' '}
                     {recipe.profile?.user_name ? (
@@ -200,7 +304,19 @@ export default async function DashboardPage({
                     ) : (
                       <span>@Unknown</span>
                     )}
+                    {(recipe.commentCount ?? 0) > 0 && (
+                      <>
+                        <span className="mx-1">·</span>
+                        <Link
+                          href={`/recipes/${recipe.id}#comments`}
+                          className="hover:text-orange-600 transition-colors"
+                        >
+                          {(recipe.commentCount ?? 0)} {(recipe.commentCount ?? 0) === 1 ? 'comment' : 'comments'}
+                        </Link>
+                      </>
+                    )}
                   </div>
+                  <LikeButton recipeId={recipe.id} isLiked={recipe.isLiked ?? false} likeCount={recipe.likeCount ?? 0} variant="card" />
                 </div>
               </div>
               );
@@ -213,7 +329,7 @@ export default async function DashboardPage({
             {page > 1 && (
               <Link
                 href={`/dashboard?${new URLSearchParams(
-                  Object.entries({ q: query, category, difficulty, max_time: params.max_time ?? '', page: String(page - 1) })
+                  Object.entries({ q: query, category, difficulty, max_time: params.max_time ?? '', feed, sort, page: String(page - 1) })
                     .filter(([, v]) => v)
                     .map(([k, v]) => [k, String(v)])
                 ).toString()}`}
@@ -228,7 +344,7 @@ export default async function DashboardPage({
             {page < totalPages && (
               <Link
                 href={`/dashboard?${new URLSearchParams(
-                  Object.entries({ q: query, category, difficulty, max_time: params.max_time ?? '', page: String(page + 1) })
+                  Object.entries({ q: query, category, difficulty, max_time: params.max_time ?? '', feed, sort, page: String(page + 1) })
                     .filter(([, v]) => v)
                     .map(([k, v]) => [k, String(v)])
                 ).toString()}`}
@@ -241,14 +357,45 @@ export default async function DashboardPage({
         ) : null}
 
         {(!recipesWithProfiles || recipesWithProfiles.length === 0) ? (
-          <div className="text-center py-12">
-            <p className="text-gray-600 text-lg">No recipes found. Be the first to share a recipe!</p>
-            <Link
-              href="/create"
-              className="inline-block mt-4 bg-orange-600 text-white px-6 py-3 rounded-lg hover:bg-orange-700 transition-colors"
-            >
-              Create Recipe
-            </Link>
+          <div className="text-center py-12 bg-white rounded-lg shadow-sm border border-gray-200 p-8">
+            {feed === 'following' && followingIds.length === 0 ? (
+              <>
+                <h3 className="text-xl font-semibold text-gray-900 mb-2">No one to follow yet</h3>
+                <p className="text-gray-600 mb-6">Discover cooks and follow them to see their recipes here.</p>
+                {suggestedProfiles.length > 0 ? (
+                  <div className="flex flex-wrap justify-center gap-4 mb-6">
+                    {suggestedProfiles.map((p) => (
+                      <Link
+                        key={p.id}
+                        href={`/profile/${p.user_name}`}
+                        className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:border-orange-300 hover:bg-orange-50/50 transition-colors min-w-[120px]"
+                      >
+                        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center text-white font-semibold">
+                          {(p.user_name || p.full_name || '?')[0].toUpperCase()}
+                        </div>
+                        <span className="font-medium text-gray-900 truncate max-w-[100px]">@{p.user_name}</span>
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
+                <Link
+                  href="/recipes"
+                  className="inline-block bg-orange-600 text-white px-6 py-3 rounded-lg hover:bg-orange-700 transition-colors"
+                >
+                  Browse Recipes
+                </Link>
+              </>
+            ) : (
+              <>
+                <p className="text-gray-600 text-lg">No recipes found. Be the first to share a recipe!</p>
+                <Link
+                  href="/create"
+                  className="inline-block mt-4 bg-orange-600 text-white px-6 py-3 rounded-lg hover:bg-orange-700 transition-colors"
+                >
+                  Create Recipe
+                </Link>
+              </>
+            )}
           </div>
         ) : null}
       </main>

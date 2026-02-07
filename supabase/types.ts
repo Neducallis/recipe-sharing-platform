@@ -38,3 +38,17 @@ export interface Favorite {
   recipe_id: string;
   created_at: string;
 }
+
+export interface Comment {
+  id: string;
+  recipe_id: string;
+  user_id: string;
+  content: string;
+  parent_id: string | null;
+  created_at: string;
+}
+
+export interface CommentWithAuthor extends Comment {
+  profile: Profile | null;
+  replies?: CommentWithAuthor[];
+}

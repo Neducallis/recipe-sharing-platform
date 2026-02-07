@@ -2,21 +2,24 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
+import { RECIPE_CATEGORIES, SORT_OPTIONS } from '@/lib/constants';
 
 interface RecipeFiltersProps {
   query: string;
   category: string;
   difficulty: string;
   maxTime: string;
+  sort: string;
   basePath: string;
 }
 
-export function RecipeFilters({ query, category, difficulty, maxTime, basePath }: RecipeFiltersProps) {
+export function RecipeFilters({ query, category, difficulty, maxTime, sort, basePath }: RecipeFiltersProps) {
   const router = useRouter();
   const [localQuery, setLocalQuery] = useState(query);
   const [localCategory, setLocalCategory] = useState(category);
   const [localDifficulty, setLocalDifficulty] = useState(difficulty);
   const [localMaxTime, setLocalMaxTime] = useState(maxTime);
+  const [localSort, setLocalSort] = useState(sort);
 
   const applyFilters = useCallback(() => {
     const params = new URLSearchParams();
@@ -24,19 +27,21 @@ export function RecipeFilters({ query, category, difficulty, maxTime, basePath }
     if (localCategory) params.set('category', localCategory);
     if (localDifficulty) params.set('difficulty', localDifficulty);
     if (localMaxTime) params.set('max_time', localMaxTime);
+    if (localSort && localSort !== 'newest') params.set('sort', localSort);
     params.set('page', '1');
     router.push(`${basePath}?${params.toString()}`);
-  }, [localQuery, localCategory, localDifficulty, localMaxTime, basePath, router]);
+  }, [localQuery, localCategory, localDifficulty, localMaxTime, localSort, basePath, router]);
 
   const clearFilters = useCallback(() => {
     setLocalQuery('');
     setLocalCategory('');
     setLocalDifficulty('');
     setLocalMaxTime('');
+    setLocalSort('newest');
     router.push(basePath);
   }, [basePath, router]);
 
-  const hasFilters = query || category || difficulty || maxTime;
+  const hasFilters = query || category || difficulty || maxTime || (sort && sort !== 'newest');
 
   return (
     <div className="mb-8 p-4 bg-white rounded-lg shadow-sm border border-gray-200">
@@ -59,14 +64,17 @@ export function RecipeFilters({ query, category, difficulty, maxTime, basePath }
           <label htmlFor="category-recipes" className="block text-sm font-medium text-gray-700 mb-1">
             Category
           </label>
-          <input
+          <select
             id="category-recipes"
-            type="text"
             value={localCategory}
             onChange={(e) => setLocalCategory(e.target.value)}
-            placeholder="e.g., Dessert"
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent outline-none text-gray-900 min-w-[120px]"
-          />
+          >
+            <option value="">Any</option>
+            {RECIPE_CATEGORIES.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
         </div>
         <div>
           <label htmlFor="difficulty-recipes" className="block text-sm font-medium text-gray-700 mb-1">
@@ -101,6 +109,21 @@ export function RecipeFilters({ query, category, difficulty, maxTime, basePath }
             <option value="60">1 hr</option>
             <option value="90">1.5 hrs</option>
             <option value="120">2 hrs</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="sort-recipes" className="block text-sm font-medium text-gray-700 mb-1">
+            Sort
+          </label>
+          <select
+            id="sort-recipes"
+            value={localSort}
+            onChange={(e) => setLocalSort(e.target.value)}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent outline-none text-gray-900"
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
           </select>
         </div>
         <div className="flex gap-2">

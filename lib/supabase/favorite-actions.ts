@@ -1,9 +1,20 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { createClient } from './server';
 import { getCurrentUser } from './auth-helpers';
+
+async function getReturnPath(): Promise<string> {
+  const h = await headers();
+  const referer = h.get('referer') || h.get('x-url') || '';
+  try {
+    const u = new URL(referer);
+    return u.pathname + u.search + u.hash;
+  } catch {
+    return '/dashboard';
+  }
+}
 
 export async function addFavorite(recipeId: string) {
   const user = await getCurrentUser();
@@ -25,10 +36,9 @@ export async function addFavorite(recipeId: string) {
     }
   }
 
-  revalidatePath('/recipes');
-  revalidatePath('/dashboard');
-  revalidatePath('/favorites');
-  revalidatePath(`/recipes/${recipeId}`);
+  const path = await getReturnPath();
+  const sep = path.includes('?') ? '&' : '?';
+  redirect(path + sep + 'success=' + encodeURIComponent('Added to favorites!'));
 }
 
 export async function removeFavorite(recipeId: string): Promise<void> {
@@ -46,10 +56,9 @@ export async function removeFavorite(recipeId: string): Promise<void> {
     .eq('user_id', user.id)
     .eq('recipe_id', recipeId);
 
-  revalidatePath('/recipes');
-  revalidatePath('/dashboard');
-  revalidatePath('/favorites');
-  revalidatePath(`/recipes/${recipeId}`);
+  const path = await getReturnPath();
+  const sep = path.includes('?') ? '&' : '?';
+  redirect(path + sep + 'success=' + encodeURIComponent('Removed from favorites'));
 }
 
 export async function toggleFavorite(formData: FormData): Promise<void> {

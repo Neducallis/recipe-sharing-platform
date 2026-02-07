@@ -1,10 +1,13 @@
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
+import { RecipeImage } from '@/components/recipe-image';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/supabase/auth-helpers';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { FavoriteButton } from '@/components/favorite-button';
+import { LikeButton } from '@/components/like-button';
+import type { RecipeWithMeta } from '@/lib/types';
 
 export default async function FavoritesPage() {
   const user = await getCurrentUser();
@@ -22,7 +25,7 @@ export default async function FavoritesPage() {
 
   const recipeIds = favorites?.map((f) => f.recipe_id) ?? [];
 
-  let recipesWithProfiles: any[] = [];
+  let recipesWithProfiles: RecipeWithMeta[] = [];
 
   if (recipeIds.length > 0) {
     const { data: recipes } = await supabase
@@ -38,9 +41,35 @@ export default async function FavoritesPage() {
         .select('id, user_name, full_name')
         .in('id', userIds);
 
+      const { data: allLikes } = await supabase
+        .from('likes')
+        .select('recipe_id')
+        .in('recipe_id', recipeIds);
+      const likeCounts: Record<string, number> = {};
+      const commentCounts: Record<string, number> = {};
+      allLikes?.forEach((l) => {
+        likeCounts[l.recipe_id] = (likeCounts[l.recipe_id] ?? 0) + 1;
+      });
+      const { data: allComments } = await supabase
+        .from('comments')
+        .select('recipe_id')
+        .in('recipe_id', recipeIds);
+      allComments?.forEach((c) => {
+        commentCounts[c.recipe_id] = (commentCounts[c.recipe_id] ?? 0) + 1;
+      });
+      const { data: userLikes } = await supabase
+        .from('likes')
+        .select('recipe_id')
+        .eq('user_id', user.id)
+        .in('recipe_id', recipeIds);
+      const likedIds = new Set(userLikes?.map((l) => l.recipe_id) ?? []);
+
       recipesWithProfiles = recipes.map((recipe) => ({
         ...recipe,
         profile: profiles?.find((p) => p.id === recipe.user_id) || null,
+        isLiked: likedIds.has(recipe.id),
+        likeCount: likeCounts[recipe.id] ?? 0,
+        commentCount: commentCounts[recipe.id] ?? 0,
       }));
     }
   }
@@ -79,10 +108,11 @@ export default async function FavoritesPage() {
                 <Link href={`/recipes/${recipe.id}`} className="block">
                   <div className="relative h-48 bg-gradient-to-br from-orange-100 to-orange-200">
                     {recipe.image_url ? (
-                      <img
+                      <RecipeImage
                         src={recipe.image_url}
                         alt={recipe.title}
-                        className="w-full h-full object-cover"
+                        fill
+                        className="object-cover"
                       />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">
@@ -112,7 +142,7 @@ export default async function FavoritesPage() {
                     </div>
                   </div>
                 </Link>
-                <div className="px-5 pb-5">
+                <div className="px-5 pb-5 flex items-center justify-between">
                   <div className="text-sm text-gray-400">
                     by{' '}
                     {recipe.profile?.user_name ? (
@@ -122,7 +152,16 @@ export default async function FavoritesPage() {
                     ) : (
                       <span>@Unknown</span>
                     )}
+                    {(recipe.commentCount ?? 0) > 0 && (
+                      <>
+                        <span className="mx-1">·</span>
+                        <Link href={`/recipes/${recipe.id}#comments`} className="hover:text-orange-600 transition-colors">
+                          {(recipe.commentCount ?? 0)} {(recipe.commentCount ?? 0) === 1 ? 'comment' : 'comments'}
+                        </Link>
+                      </>
+                    )}
                   </div>
+                  <LikeButton recipeId={recipe.id} isLiked={recipe.isLiked ?? false} likeCount={recipe.likeCount ?? 0} variant="card" />
                 </div>
               </div>
             ))}

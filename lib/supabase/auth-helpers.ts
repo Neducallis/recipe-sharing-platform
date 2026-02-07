@@ -34,7 +34,7 @@ export async function getCurrentUserProfile() {
   // If profile doesn't exist, try to create it automatically
   if (!profile) {
     // Start with username from metadata or generate one
-    let baseUsername = user.user_metadata?.user_name || `user_${user.id.slice(0, 8)}`;
+    const baseUsername = user.user_metadata?.user_name || `user_${user.id.slice(0, 8)}`;
     let username = baseUsername;
     
     // Check if username already exists and generate a unique one if needed
